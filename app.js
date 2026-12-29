@@ -19,6 +19,8 @@ const db=ready?supabase.createClient(C.url,C.key,{auth:{storage:sessionStorage,d
 
 let me=null,subs=[],stu=[],urls={},busy=false,note="",err="";
 // 카카오톡 같은 앱 속 브라우저에서는 구글이 로그인을 막음
+// 선생님 아이디 math1 -> Supabase에는 math1@teacher.invalid 로 등록. 이메일로 만든 계정은 이메일 그대로 입력
+const staffMail=v=>v.includes("@")?v:v.toLowerCase()+"@teacher.invalid";
 const inApp=/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent),kakao=/KAKAOTALK/i.test(navigator.userAgent);
 const here=location.origin+location.pathname;
 const NOACC="등록되지 않은 계정입니다. 학교에서 받은 구글 계정을 골랐는지 확인하고, 그래도 안 되면 수학 선생님께 말씀해 주세요.";
@@ -28,7 +30,7 @@ async function run(q){const r=await q;if(r.error)throw r.error;return r.data}
 async function manage(body){let r;try{r=await db.functions.invoke("manage",{body})}catch{r={error:1}}
   if(r.error)throw Error("계정 관리 기능에 연결하지 못했습니다. 인터넷 연결이나 Edge Function 설치를 확인해 주세요.");
   if(r.data.error)throw Error(r.data.error);return r.data}
-const korean=e=>{const m=e?.message||"";return /[가-힣]/.test(m)?m:/invalid login/i.test(m)?"이메일 또는 비밀번호가 맞지 않습니다.":/rate|too many/i.test(m)?"시도가 너무 많습니다. 잠시 뒤 다시 해 주세요.":"처리하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요."};
+const korean=e=>{const m=e?.message||"";return /[가-힣]/.test(m)?m:/invalid login/i.test(m)?"아이디 또는 비밀번호가 맞지 않습니다.":/rate|too many/i.test(m)?"시도가 너무 많습니다. 잠시 뒤 다시 해 주세요.":"처리하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요."};
 
 async function who(){
   const {data}=await db.auth.getSession();if(!data.session)return me=null;
@@ -61,11 +63,11 @@ const msgs=()=>(err?`<p class="err" role="alert">${esc(err)}</p>`:"")+(note?`<p 
 
 const home=()=>`<section class="band top"><div class="hero"><div class="gap"><h1>공통수학2 최소성취수준 보장지도 학습실</h1><p style="font-size:18px">EBSi 강의 20강을 듣고, 매일 진도율 화면을 캡처해서 올려 주세요. 집에서 휴대폰으로 해도 됩니다.</p><p><span class="tag wait" style="font-size:18px;white-space:normal">${esc(C.notice)}</span></p></div>
 <div class="login gap"><h2>로그인</h2>${msgs()}${ready?"":'<p class="err">아직 설치 중입니다. config.js 파일에 Supabase 키를 넣어 주세요.</p>'}${inApp?`<p class="err">이 앱 안에서는 구글 로그인이 되지 않습니다. 크롬이나 사파리에서 열어 주세요.</p>${kakao?`<a class="btn go" style="text-align:center;text-decoration:none" href="kakaotalk://web/openExternal?url=${encodeURIComponent(here)}">다른 브라우저로 열기</a>`:""}<small>주소: ${esc(here)}</small>`:`<button class="go" id="goo" data-a="google" ${ready&&!busy?"":"disabled"}>${busy?"처리하는 중":"학교 구글 계정으로 로그인"}</button><small>구글 비밀번호는 구글 화면에서만 입력합니다. 이 사이트에는 전달되지 않습니다.</small>`}
-<details ${staffOpen?"open":""}><summary>선생님 로그인</summary><form id="login" class="gap" style="margin-top:12px"><label>이메일<input id="uid" type="email" name="username" autocomplete="username" required></label><label>비밀번호<input id="pw" name="password" type="password" autocomplete="current-password" required></label><button ${ready&&!busy?"":"disabled"}>로그인</button></form></details></div></div></section>
+<details ${staffOpen?"open":""}><summary>선생님 로그인</summary><form id="login" class="gap" style="margin-top:12px"><label>아이디<input id="uid" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>비밀번호<input id="pw" name="password" type="password" autocomplete="current-password" required></label><button ${ready&&!busy?"":"disabled"}>로그인</button></form></details></div></div></section>
 <section class="band gap"><h2>이렇게 하면 됩니다</h2><ol class="steps"><li><b>EBSi 로그인</b><a href="${esc(C.course)}" target="_blank" rel="noopener">공통수학2 강좌</a>로 들어가 수강신청을 합니다.</li><li><b>강의 듣기</b>1강부터 차례로 듣습니다. 한 강은 16~20분입니다.</li><li><b>진도율 캡처</b>전체 진도율(%)이 보이게 화면을 캡처합니다.</li><li><b>여기에 올리기</b>로그인해서 들은 강의를 체크하고 캡처를 올리면 끝입니다.</li></ol></section>
 <section class="band zone"><div class="two"><div class="gap"><h2>왜 해야 하나요?</h2><p>공통수학2 학점을 받는 데 필요한 보충 학습입니다. 기한 안에 마치지 않으면 학점을 받지 못할 수 있습니다. 어려운 점이 있으면 미루지 말고 선생님께 바로 말해 주세요.</p></div><div class="gap"><h2>이용 방법</h2><ul class="t"><li>학교에서 받은 구글 계정으로 로그인합니다. 이 사이트에 따로 가입하거나 비밀번호를 만들 필요가 없습니다.</li><li>캡처에는 강좌 이름과 진도율 숫자가 함께 보여야 합니다.</li><li>반려되면 이유를 읽고 다시 올리면 됩니다.</li><li>카카오톡에서 연 화면에서는 구글 로그인이 막힙니다. 크롬이나 사파리로 여세요.</li><li>학교 컴퓨터에서는 다 쓴 뒤 이 사이트와 구글 계정을 모두 로그아웃하세요.</li></ul></div></div></section>`;
 
-const password=()=>`<section class="band"><div class="gap" style="max-width:520px"><h2>새 비밀번호를 정해 주세요</h2><p>${me.must_change?"처음 로그인했거나 비밀번호가 초기화되어, 새 비밀번호로 바꿔야 합니다.":"지금 비밀번호를 확인한 뒤 바꿉니다."} 영문과 숫자를 섞어 8자 이상으로 정하세요. 다른 사이트에서 쓰는 비밀번호는 피하세요.</p>${msgs()}<form id="newpw" class="gap"><input type="text" name="username" autocomplete="username" value="${esc(me.sid||me.email)}" hidden>${me.must_change?"":'<label class="f">지금 비밀번호<input id="p0" type="password" autocomplete="current-password" required></label>'}<label class="f">새 비밀번호<input id="p1" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label class="f">한 번 더<input id="p2" type="password" autocomplete="new-password" required></label><div class="row"><button class="go" ${busy?"disabled":""}>비밀번호 바꾸기</button>${me.must_change?"":'<button type="button" data-a="pwno">취소</button>'}</div></form></div></section>`;
+const password=()=>`<section class="band"><div class="gap" style="max-width:520px"><h2>새 비밀번호를 정해 주세요</h2><p>${me.must_change?"처음 로그인했거나 비밀번호가 초기화되어, 새 비밀번호로 바꿔야 합니다.":"지금 비밀번호를 확인한 뒤 바꿉니다."} 영문과 숫자를 섞어 8자 이상으로 정하세요. 다른 사이트에서 쓰는 비밀번호는 피하세요.</p>${msgs()}<form id="newpw" class="gap"><input type="text" name="username" autocomplete="username" value="${esc(me.email.replace(/@teacher\.invalid$/,""))}" hidden>${me.must_change?"":'<label class="f">지금 비밀번호<input id="p0" type="password" autocomplete="current-password" required></label>'}<label class="f">새 비밀번호<input id="p1" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label><label class="f">한 번 더<input id="p2" type="password" autocomplete="new-password" required></label><div class="row"><button class="go" ${busy?"disabled":""}>비밀번호 바꾸기</button>${me.must_change?"":'<button type="button" data-a="pwno">취소</button>'}</div></form></div></section>`;
 
 const student=()=>{const A=got(me.id,"A"),P=got(me.id,"P"),n=A.size,t=kday();
 return `<section class="band top"><div class="hero"><div class="gap"><p>학번 ${esc(me.sid)}</p><p><span class="big">${n}</span> <span style="font-size:22px">/ 20강 승인</span></p><div class="meter"><i style="width:${n*5}%"></i></div><p class="s">${n===20?"20강을 모두 마쳤습니다. 수고했어요.":P.size?`선생님이 확인 중인 강의가 ${P.size}강 있습니다.`:"오늘 들은 강의를 아래에서 제출하세요."}</p></div><div class="gap"><p>날짜별 제출</p><div class="days">${D.map(d=>{const y=sent(me.id,d);return `<div class="${y?"on":""} ${d===t?"now":""}">${md(d)}<br>${wd(d)}<br><b>${y?"제출":d<t?"없음":d===t?"오늘":"–"}</b></div>`}).join("")}</div></div></div></section>
@@ -158,7 +160,7 @@ document.addEventListener("change",async e=>{const t=e.target;
   else if(t.dataset.p){const v=Math.min(9,Math.max(0,+t.value||0)),x=st(t.dataset.p);work(async()=>{await run(db.from("student_admin").update({prev_hours:v}).eq("student_id",x.id).select().single());return `${x.sid} 예방지도를 ${v}시간으로 저장했습니다.`})}
   else if(t.dataset.f){const v=t.checked,x=st(t.dataset.f);work(async()=>{await run(db.from("student_admin").update({face:v}).eq("student_id",x.id).select().single());return `${x.sid} 대면 지도를 ${v?"완료":"미완료"}로 저장했습니다.`})}});
 document.addEventListener("submit",e=>{e.preventDefault();const id=e.target.id;
-  if(id==="login"){staffOpen=true;const u=$("uid").value.trim(),p=$("pw").value;work(async()=>{await run(db.auth.signInWithPassword({email:u,password:p}));await who()},1).then(()=>{if(!me&&$("uid"))$("uid").value=u})}
+  if(id==="login"){staffOpen=true;const u=$("uid").value.trim(),p=$("pw").value;work(async()=>{await run(db.auth.signInWithPassword({email:staffMail(u),password:p}));await who()},1).then(()=>{if(!me&&$("uid"))$("uid").value=u})}
   else if(id==="newpw"){const o=$("p0")?.value,p=$("p1").value,q=$("p2").value;work(async()=>{
     if(p!==q)throw Error("두 비밀번호가 서로 다릅니다.");
     if(!/[a-zA-Z]/.test(p)||!/\d/.test(p))throw Error("영문과 숫자를 섞어 주세요.");
